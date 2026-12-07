@@ -462,6 +462,17 @@ const scenarios = [
 // Tracks which scenario the player is currently on and the starting resilience score.
 let currentIndex = 0;
 let resilienceScore = 50;
+// VARIABLES:
+// Tracks the current Town Tier and the maximum points needed to upgrade.
+let townTier = 1;
+let maxResilience = 100;
+
+const tierNames = [
+  "Tier 1: Small Town",
+  "Tier 2: Growing Town",
+  "Tier 3: Bustling City",
+  "Tier 4: Resilient Metropolis"
+];
 
 // FUNCTION:
 // Displays the current citizen's problem and fills the 4 dialogue buttons.
@@ -484,29 +495,38 @@ function loadScenario() {
 loadScenario();
 // FUNCTION:
 // Updates the Town Resilience Meter bar, number, and status badge (clamped between 0 and 100).
+// FUNCTION:
+// Updates the Town Resilience Meter bar, percentage width, and status badge.
 function updateMeter() {
-  // Keep resilienceScore from going below 0 or above 100
-  if (resilienceScore > 100) {
-    resilienceScore = 100;
+  // Prevent the score from dropping below 0 or exceeding the current tier max
+  if (resilienceScore > maxResilience) {
+    resilienceScore = maxResilience;
   }
   if (resilienceScore < 0) {
     resilienceScore = 0;
   }
 
-  // Update the score number and progress bar width
-  document.getElementById("scoreText").textContent = resilienceScore;
-  const meterFill = document.getElementById("meterFill");
-  meterFill.style.width = resilienceScore + "%";
+  // Calculate percentage so the bar fills smoothly regardless of maxResilience
+  const percent = Math.round((resilienceScore / maxResilience) * 100);
 
-  // Update the Town Status label and bar color based on the score range
+  // Update the tier label, score numbers, and progress bar width
+  const tierLabel = tierNames[townTier - 1] || "Tier " + townTier + ": Mega City";
+  document.getElementById("tierText").textContent = tierLabel;
+  document.getElementById("scoreText").textContent = resilienceScore;
+  document.getElementById("maxScoreText").textContent = maxResilience;
+
+  const meterFill = document.getElementById("meterFill");
+  meterFill.style.width = percent + "%";
+
+  // Update the Town Status label based on percentage filled
   const statusText = document.getElementById("statusText");
-  if (resilienceScore >= 80) {
+  if (percent >= 80) {
     statusText.textContent = "Strong Town";
     meterFill.style.backgroundColor = "#06d6a0";
-  } else if (resilienceScore >= 50) {
+  } else if (percent >= 50) {
     statusText.textContent = "Recovering Town";
     meterFill.style.backgroundColor = "#ffd166";
-  } else if (resilienceScore >= 20) {
+  } else if (percent >= 20) {
     statusText.textContent = "Struggling Town";
     meterFill.style.backgroundColor = "#f77f00";
   } else {
@@ -516,7 +536,7 @@ function updateMeter() {
 }
 
 // FUNCTION:
-// Runs when the player clicks one of the 4 choice buttons.
+// Runs when the player clicks one of the 4 choice buttons and checks for a Town Upgrade.
 function handleChoice(choiceIndex) {
   const current = scenarios[currentIndex];
   const selectedChoice = current.choices[choiceIndex];
@@ -524,24 +544,39 @@ function handleChoice(choiceIndex) {
 
   // Add or subtract points from the resilience meter
   resilienceScore += points;
+
+  const reactionText = document.getElementById("reactionText");
+  const citizenMouth = document.getElementById("citizenMouth");
+  let upgradeMessage = "";
+
+  // Check if the player maxed out the current meter to trigger a Town Upgrade!
+  if (resilienceScore >= maxResilience) {
+    townTier++;
+    maxResilience += 50; // Makes the next tier harder to fill (100 -> 150 -> 200)
+    resilienceScore = Math.round(maxResilience / 2); // Start new tier half-full
+    upgradeMessage =
+      " TOWN UPGRADED to " +
+      (tierNames[townTier - 1] || "Tier " + townTier) +
+      "! New meter max: " +
+      maxResilience +
+      "!";
+  }
+
   updateMeter();
 
   // Pick the funny reaction message and SVG mouth shape based on the points
-  const reactionText = document.getElementById("reactionText");
-  const citizenMouth = document.getElementById("citizenMouth");
-
   if (points === 10) {
-    reactionText.textContent = "(+10) \"You’re the best mayor ever!\"";
-    citizenMouth.setAttribute("d", "M 40 34 Q 50 44 60 34"); // Big smile
+    reactionText.textContent = "(+10) \"You’re the best mayor ever!\"" + upgradeMessage;
+    citizenMouth.setAttribute("d", "M 40 34 Q 50 44 60 34");
   } else if (points === 5) {
-    reactionText.textContent = "(+5) \"Thanks, mayor! That’s a start!\"";
-    citizenMouth.setAttribute("d", "M 42 35 Q 50 40 58 35"); // Small smile
+    reactionText.textContent = "(+5) \"Thanks, mayor! That’s a start!\"" + upgradeMessage;
+    citizenMouth.setAttribute("d", "M 42 35 Q 50 40 58 35");
   } else if (points === -5) {
     reactionText.textContent = "(-5) \"Umm… I don’t think that will work.\"";
-    citizenMouth.setAttribute("d", "M 42 38 Q 50 34 58 38"); // Sad frown
+    citizenMouth.setAttribute("d", "M 42 38 Q 50 34 58 38");
   } else {
     reactionText.textContent = "(-10) \"MAYOR! WHAT ARE YOU DOING?!\"";
-    citizenMouth.setAttribute("d", "M 40 40 Q 50 30 60 40"); // Angry frown
+    citizenMouth.setAttribute("d", "M 40 40 Q 50 30 60 40");
   }
 
   // Show the reaction box and disable the 4 buttons until Next Citizen is clicked
@@ -550,15 +585,6 @@ function handleChoice(choiceIndex) {
     btn.disabled = true;
   });
 }
-
-// EVENT LISTENERS:
-// Connects each of the 4 choice buttons to handleChoice().
-document.querySelectorAll(".choice-btn").forEach((button) => {
-  button.addEventListener("click", () => {
-    const index = Number(button.getAttribute("data-index"));
-    handleChoice(index);
-  });
-});
 
 // EVENT LISTENER:
 // Advances to the next citizen when the Next Citizen button is clicked.
@@ -642,6 +668,26 @@ document.getElementById("nextBtn").addEventListener("click", () => {
 // Resets all game variables and UI elements when Play Again is clicked.
 document.getElementById("restartBtn").addEventListener("click", () => {
   currentIndex = 0;
+  resilienceScore = 50;
+  updateMeter();
+
+  document.getElementById("endScreen").classList.add("hidden");
+  document.querySelector(".visitor-area").classList.remove("hidden");
+  document.getElementById("choicesContainer").classList.remove("hidden");
+  document.getElementById("citizenMouth").setAttribute("d", "M 42 36 Q 50 32 58 36");
+
+  document.querySelectorAll(".choice-btn").forEach((btn) => {
+    btn.disabled = false;
+  });
+
+  loadScenario();
+});
+// EVENT LISTENER:
+// Resets all game variables (including Town Tier and maxResilience) when Play Again is clicked.
+document.getElementById("restartBtn").addEventListener("click", () => {
+  currentIndex = 0;
+  townTier = 1;
+  maxResilience = 100;
   resilienceScore = 50;
   updateMeter();
 
